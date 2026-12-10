@@ -8,7 +8,7 @@
  *    (Để trống "" nếu muốn chạy bằng dữ liệu mẫu có sẵn trong `data-sample.js`)
  */
 window.APP_CONFIG = {
-  familyTitle: "Gia Phả Họ Đỗ – Lưu",
+  familyTitle: "Gia Phả Nhà Minh Quân",
   familySubtitle: "Cội Nguồn & Huyết Thống",
   googleSheetCsvUrl: "",
   // Quy ước thứ bậc miền Nam: con đầu là Hai (2), tiếp theo là Ba (3), Tư (4)...

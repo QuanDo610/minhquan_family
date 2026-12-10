@@ -1,6 +1,12 @@
 /**
- * Bộ tính toán xưng hô động tiếng Việt (Quy ước Miền Nam: Hai, Ba, Tư, Năm... Út)
- * Dựa trên đồ thị huyết thống & hôn nhân từ `viewer` (người đang đăng nhập) -> `target`
+ * Bộ giải thuật tính toán xưng hô động tiếng Việt (Chuẩn vai vế Miền Nam - Tổng quát đa thế hệ)
+ * Hỗ trợ:
+ * - Trực hệ lên/xuống nhiều đời (Cao - Tằng - Tổ - Sơ - Cố - Ông Bà - Cha Mẹ - Con - Cháu - Chắt - Chút/Chít)
+ * - Bên Nội (Bác/Chú/Cô/Thím/Dượng) & Bên Ngoại (Cậu/Dì/Mợ/Dượng)
+ * - Anh/chị/em họ tính theo VAI VẾ nhánh cha mẹ (không tính theo tuổi hai đứa con)
+ * - Bậc Ông/Bà họ, Cô/Chú/Cậu/Dì họ, Anh/chị/em họ nhiều đời
+ * - Dâu/Rể ("Nhập gia tùy tục": gọi họ hàng bên vợ/chồng theo vai vế của vợ/chồng)
+ * - Thông gia (cha mẹ của con dâu / con rể)
  */
 window.KinshipResolver = (function () {
   const SOUTHERN_ORDINALS = [
@@ -18,9 +24,18 @@ window.KinshipResolver = (function () {
     "Mười Hai",
   ];
 
-  function getOrdinalLabel(birthOrder) {
-    if (!birthOrder || birthOrder < 1) return "";
-    return SOUTHERN_ORDINALS[birthOrder] || `thứ ${birthOrder + 1}`;
+  function getOrdinalLabel(memberOrOrder) {
+    if (typeof memberOrOrder === "object" && memberOrOrder !== null) {
+      const nick = (memberOrOrder.nickname || "").toLowerCase();
+      if (nick.includes("út") && !nick.includes("con")) {
+        return "Út";
+      }
+      const ord = memberOrOrder.birthOrder;
+      if (!ord || ord < 1) return "";
+      return SOUTHERN_ORDINALS[ord] || `thứ ${ord + 1}`;
+    }
+    if (!memberOrOrder || memberOrOrder < 1) return "";
+    return SOUTHERN_ORDINALS[memberOrOrder] || `thứ ${memberOrOrder + 1}`;
   }
 
   function buildMap(members) {
@@ -44,19 +59,16 @@ window.KinshipResolver = (function () {
   }
 
   function isOlderThan(a, b) {
-    if (a.birthYear && b.birthYear && a.birthYear !== b.birthYear) {
-      return a.birthYear < b.birthYear;
-    }
+    if (!a || !b) return false;
     if (a.birthOrder && b.birthOrder && a.birthOrder !== b.birthOrder) {
       return a.birthOrder < b.birthOrder;
+    }
+    if (a.birthYear && b.birthYear && a.birthYear !== b.birthYear) {
+      return a.birthYear < b.birthYear;
     }
     return false;
   }
 
-  /**
-   * Tìm đường đi ngắn nhất từ viewerId -> targetId qua các bước:
-   * P_F (lên cha), P_M (lên mẹ), C (xuống con), S (sang vợ/chồng)
-   */
   function findPath(viewerId, targetId, map, childrenMap) {
     if (viewerId === targetId) return [];
 
@@ -101,8 +113,344 @@ window.KinshipResolver = (function () {
   }
 
   /**
-   * Trả về { title: "Cậu Ba", detail: "Em trai của Mẹ", side: "Ngoại" }
+   * Giải mã chuỗi bước huyết thống thuần (U bước lên P_*, D bước xuống C, tùy chọn S ở cuối)
    */
+  function resolveBloodline(baseViewer, path, map) {
+    if (path.length === 0) {
+      return { title: "Chính bạn", detail: "Hồ sơ của bạn" };
+    }
+
+    // Tách bước S ở cuối (nếu có)
+    const endsWithSpouse = path[path.length - 1].step === "S";
+    const corePath = endsWithSpouse ? path.slice(0, -1) : path;
+
+    if (corePath.length === 0 && endsWithSpouse) {
+      const sp = map.get(path[0].id);
+      return {
+        title: sp.gender === "M" ? "Chồng" : "Vợ",
+        detail: "Bạn đời của bạn",
+      };
+    }
+
+    // Kiểm tra dạng chuẩn: toàn P_* ở đầu, sau đó toàn C
+    let upCount = 0;
+    while (upCount < corePath.length && corePath[upCount].step.startsWith("P_")) {
+      upCount++;
+    }
+    let downCount = 0;
+    while (
+      upCount + downCount < corePath.length &&
+      corePath[upCount + downCount].step === "C"
+    ) {
+      downCount++;
+    }
+
+    const isPureBloodTree = upCount + downCount === corePath.length;
+    const target = map.get(path[path.length - 1].id);
+    const bloodTarget = map.get(corePath[corePath.length - 1].id);
+    const ord = getOrdinalLabel(bloodTarget);
+
+    if (!isPureBloodTree) {
+      // Trường hợp đặc biệt: Thông gia (C -> S -> P_*)
+      if (
+        path.length === 3 &&
+        path[0].step === "C" &&
+        path[1].step === "S" &&
+        path[2].step.startsWith("P_")
+      ) {
+        return {
+          title: target.gender === "M" ? "Ông thông gia" : "Bà thông gia",
+          detail: "Cha/mẹ của con dâu/rể",
+        };
+      }
+      return { title: "Họ hàng (nhánh hôn nhân)", detail: "Liên kết qua hôn nhân" };
+    }
+
+    const sideIsPaternal = corePath[0].step === "P_F";
+    const sideLabel = sideIsPaternal ? "bên Nội" : "bên Ngoại";
+
+    // A. TRỰC HỆ ĐI LÊN (D = 0)
+    if (downCount === 0 && !endsWithSpouse) {
+      if (upCount === 1) {
+        return sideIsPaternal
+          ? { title: "Cha (Ba)", detail: "Thân sinh" }
+          : { title: "Mẹ (Má)", detail: "Thân mẫu" };
+      }
+      if (upCount === 2) {
+        return {
+          title: `${bloodTarget.gender === "M" ? "Ông" : "Bà"} ${sideIsPaternal ? "Nội" : "Ngoại"}`,
+          detail: sideIsPaternal ? "Bên Nội" : "Bên Ngoại",
+        };
+      }
+      if (upCount === 3) {
+        return {
+          title: `${bloodTarget.gender === "M" ? "Ông Cố" : "Bà Cố"} ${sideIsPaternal ? "Nội" : "Ngoại"}`,
+          detail: `Tổ tiên đời 3 (${sideLabel})`,
+        };
+      }
+      if (upCount === 4) {
+        return {
+          title: `${bloodTarget.gender === "M" ? "Ông Sơ" : "Bà Sơ"}`,
+          detail: `Tổ tiên đời 4 (${sideLabel})`,
+        };
+      }
+      return {
+        title: `${bloodTarget.gender === "M" ? "Cụ Ông" : "Cụ Bà"} (đời ${upCount})`,
+        detail: `Tổ tiên (${sideLabel})`,
+      };
+    }
+
+    // B. TRỰC HỆ ĐI XUỐNG (U = 0)
+    if (upCount === 0) {
+      if (downCount === 1) {
+        if (endsWithSpouse) {
+          return {
+            title: target.gender === "M" ? "Con rể" : "Con dâu",
+            detail: "Vợ/chồng của con",
+          };
+        }
+        return {
+          title: bloodTarget.gender === "M" ? "Con trai" : "Con gái",
+          detail: `Con thứ ${ord || bloodTarget.birthOrder}`,
+        };
+      }
+      if (downCount === 2) {
+        if (endsWithSpouse) {
+          return {
+            title: target.gender === "M" ? "Cháu rể" : "Cháu dâu",
+            detail: "Vợ/chồng của cháu",
+          };
+        }
+        const midChild = map.get(corePath[0].id);
+        return {
+          title: midChild && midChild.gender === "M" ? "Cháu nội" : "Cháu ngoại",
+          detail: "Đời cháu trực hệ",
+        };
+      }
+      if (downCount === 3) {
+        return {
+          title: endsWithSpouse
+            ? target.gender === "M"
+              ? "Chắt rể"
+              : "Chắt dâu"
+            : bloodTarget.gender === "M"
+            ? "Chắt trai"
+            : "Chắt gái",
+          detail: "Đời chắt (đời thứ 3)",
+        };
+      }
+      return {
+        title: "Chút / Chít",
+        detail: `Hậu duệ đời thứ ${downCount}`,
+      };
+    }
+
+    // C. NHÁNH ANH/CHỊ/EM RUỘT (U = 1, D >= 1)
+    if (upCount === 1) {
+      if (downCount === 1) {
+        const older = isOlderThan(bloodTarget, baseViewer);
+        if (endsWithSpouse) {
+          return {
+            title: older
+              ? target.gender === "M"
+                ? "Anh rể"
+                : "Chị dâu"
+              : target.gender === "M"
+              ? "Em rể"
+              : "Em dâu",
+            detail: older ? "Vợ/chồng của anh chị ruột" : "Vợ/chồng của em ruột",
+          };
+        }
+        if (older) {
+          return {
+            title: `${bloodTarget.gender === "M" ? "Anh" : "Chị"} ${ord}`.trim(),
+            detail: "Anh/Chị ruột",
+          };
+        }
+        return {
+          title: `Em ${ord}`.trim(),
+          detail: bloodTarget.gender === "M" ? "Em trai ruột" : "Em gái ruột",
+        };
+      }
+      if (downCount === 2) {
+        const sibling = map.get(corePath[1].id);
+        const sibName = sibling ? sibling.nickname || sibling.fullName : "";
+        if (endsWithSpouse) {
+          return {
+            title: target.gender === "M" ? "Cháu rể" : "Cháu dâu",
+            detail: sibName ? `Vợ/chồng con của ${sibName}` : "Cháu dâu/rể",
+          };
+        }
+        return {
+          title: bloodTarget.gender === "M" ? "Cháu trai" : "Cháu gái",
+          detail: sibName ? `Con của ${sibName}` : "Cháu ruột",
+        };
+      }
+      if (downCount === 3) {
+        return {
+          title: bloodTarget.gender === "M" ? "Chắt trai" : "Chắt gái",
+          detail: "Con của cháu ruột",
+        };
+      }
+      return { title: "Chút / Chít", detail: "Hậu duệ nhánh anh chị em" };
+    }
+
+    // D. NHÁNH BÁC/CHÚ/CÔ/CẬU/DÌ & ANH CHỊ EM HỌ (U = 2, D >= 1)
+    if (upCount === 2) {
+      const myParent = map.get(corePath[0].id);
+      const parentSibling = map.get(corePath[2].id);
+      const pOrd = getOrdinalLabel(parentSibling);
+      const olderBranch = isOlderThan(parentSibling, myParent);
+
+      if (downCount === 1) {
+        if (sideIsPaternal) {
+          if (endsWithSpouse) {
+            if (parentSibling.gender === "M") {
+              return {
+                title: olderBranch ? `Bác gái ${pOrd}`.trim() : `Thím ${pOrd}`.trim(),
+                detail: "Bên Nội",
+              };
+            }
+            return { title: `Dượng ${pOrd}`.trim(), detail: "Chồng của Cô (bên Nội)" };
+          }
+          if (bloodTarget.gender === "M") {
+            return {
+              title: `${olderBranch ? "Bác" : "Chú"} ${ord}`.trim(),
+              detail: olderBranch ? "Anh của Cha (bên Nội)" : "Em của Cha (bên Nội)",
+            };
+          }
+          return {
+            title: `Cô ${ord}`.trim(),
+            detail: olderBranch
+              ? "Chị của Cha · Gọi thân quen: Mẹ"
+              : "Em gái của Cha · Gọi thân quen: Mẹ",
+          };
+        } else {
+          if (endsWithSpouse) {
+            if (parentSibling.gender === "M") {
+              return { title: `Mợ ${pOrd}`.trim(), detail: "Vợ của Cậu (bên Ngoại)" };
+            }
+            return { title: `Dượng ${pOrd}`.trim(), detail: "Chồng của Dì (bên Ngoại)" };
+          }
+          if (bloodTarget.gender === "M") {
+            return {
+              title: `Cậu ${ord}`.trim(),
+              detail: olderBranch ? "Anh của Mẹ (bên Ngoại)" : "Em của Mẹ (bên Ngoại)",
+            };
+          }
+          return {
+            title: `Dì ${ord}`.trim(),
+            detail: olderBranch ? "Chị của Mẹ (bên Ngoại)" : "Em gái của Mẹ (bên Ngoại)",
+          };
+        }
+      }
+
+      if (downCount === 2) {
+        // Anh/chị/em họ: tính theo VAI VẾ nhánh Cha/Mẹ
+        if (endsWithSpouse) {
+          return {
+            title: olderBranch
+              ? target.gender === "M"
+                ? "Anh rể họ"
+                : "Chị dâu họ"
+              : target.gender === "M"
+              ? "Em rể họ"
+              : "Em dâu họ",
+            detail: `Vợ/chồng anh chị em họ (${sideLabel})`,
+          };
+        }
+        if (olderBranch) {
+          return {
+            title: `${bloodTarget.gender === "M" ? "Anh" : "Chị"} họ`,
+            detail: `Con của anh/chị của ${sideIsPaternal ? "Cha" : "Mẹ"} (${sideLabel})`,
+          };
+        }
+        return {
+          title: "Em họ",
+          detail: `Con của em của ${sideIsPaternal ? "Cha" : "Mẹ"} (${sideLabel})`,
+        };
+      }
+
+      if (downCount === 3) {
+        return {
+          title: endsWithSpouse
+            ? target.gender === "M"
+              ? "Cháu rể"
+              : "Cháu dâu"
+            : bloodTarget.gender === "M"
+            ? "Cháu trai"
+            : "Cháu gái",
+          detail: `Con của anh/chị/em họ (${sideLabel})`,
+        };
+      }
+
+      return { title: "Chắt", detail: `Thế hệ chắt (${sideLabel})` };
+    }
+
+    // E. BẬC CAO HƠN (U >= 3, D >= 1) — Ông/Bà họ, Cụ họ, Cô/Chú/Cậu/Dì họ...
+    const diff = upCount - downCount;
+    const ancestorOfViewer = map.get(corePath[upCount - 2].id);
+    const ancestorOfTarget = map.get(corePath[upCount].id);
+    const higherBranch = isOlderThan(ancestorOfTarget, ancestorOfViewer);
+
+    if (diff === 2) {
+      return {
+        title: `${target.gender === "M" ? "Ông" : "Bà"} ${ord}`.trim(),
+        detail: endsWithSpouse
+          ? `Vợ/chồng của Ông/Bà họ (${sideLabel})`
+          : `Anh/chị/em của Ông/Bà (${sideLabel})`,
+      };
+    }
+    if (diff >= 3) {
+      return {
+        title: `${target.gender === "M" ? "Ông Cố" : "Bà Cố"} ${ord}`.trim(),
+        detail: `Bậc Cố họ (${sideLabel})`,
+      };
+    }
+    if (diff === 1) {
+      const prefix = sideIsPaternal
+        ? target.gender === "M"
+          ? higherBranch
+            ? "Bác"
+            : "Chú"
+          : "Cô"
+        : target.gender === "M"
+        ? "Cậu"
+        : "Dì";
+      return {
+        title: `${prefix} ${ord} (họ)`.trim(),
+        detail: `Bậc cha chú họ (${sideLabel})`,
+      };
+    }
+    if (diff === 0) {
+      return {
+        title: higherBranch
+          ? `${target.gender === "M" ? "Anh" : "Chị"} họ`
+          : "Em họ",
+        detail: `Cùng thế hệ (${sideLabel})`,
+      };
+    }
+    if (diff === -1) {
+      return {
+        title: endsWithSpouse
+          ? target.gender === "M"
+            ? "Cháu rể"
+            : "Cháu dâu"
+          : target.gender === "M"
+          ? "Cháu trai"
+          : "Cháu gái",
+        detail: "Thế hệ cháu",
+      };
+    }
+    if (diff === -2) {
+      return {
+        title: target.gender === "M" ? "Chắt trai" : "Chắt gái",
+        detail: "Thế hệ chắt",
+      };
+    }
+    return { title: "Chút / Chít", detail: "Thế hệ sau" };
+  }
+
   function resolve(viewerId, targetId, members) {
     if (!viewerId || !targetId) return { title: "Thành viên", detail: "" };
     if (viewerId === targetId) {
@@ -121,220 +469,42 @@ window.KinshipResolver = (function () {
       return { title: "Họ hàng", detail: "Chưa nối nhánh trực tiếp" };
     }
 
-    const steps = path.map((p) => p.step).join(",");
-    const ord = getOrdinalLabel(target.birthOrder);
+    // "Nhập gia tùy tục": Nếu viewer đi qua vợ/chồng ở bước đầu tiên để tới họ hàng bên vợ/chồng
+    if (path.length >= 2 && path[0].step === "S") {
+      const spouse = map.get(path[0].id);
+      const restPath = path.slice(1);
+      const spouseView = resolveBloodline(spouse, restPath, map);
 
-    // 1. Vợ / Chồng
-    if (steps === "S") {
-      return {
-        title: target.gender === "M" ? "Chồng" : "Vợ",
-        detail: "Bạn đời của bạn",
-      };
-    }
-
-    // 2. Cha / Mẹ
-    if (steps === "P_F") return { title: "Cha (Ba)", detail: "Thân sinh" };
-    if (steps === "P_M") return { title: "Mẹ (Má)", detail: "Thân mẫu" };
-
-    // 3. Con ruột
-    if (steps === "C") {
-      return {
-        title: target.gender === "M" ? "Con trai" : "Con gái",
-        detail: `Con thứ ${ord || target.birthOrder}`,
-      };
-    }
-
-    // 4. Con dâu / Con rể
-    if (steps === "C,S") {
-      return {
-        title: target.gender === "M" ? "Con rể" : "Con dâu",
-        detail: "Vợ/chồng của con",
-      };
-    }
-
-    // 5. Cha mẹ vợ / Cha mẹ chồng
-    if (steps === "S,P_F") {
-      return {
-        title: viewer.gender === "M" ? "Cha vợ" : "Cha chồng",
-        detail: "Bên nhà thông gia",
-      };
-    }
-    if (steps === "S,P_M") {
-      return {
-        title: viewer.gender === "M" ? "Mẹ vợ" : "Mẹ chồng",
-        detail: "Bên nhà thông gia",
-      };
-    }
-
-    // 6. Ông Bà Nội / Ngoại
-    if (steps === "P_F,P_F") return { title: "Ông Nội", detail: "Bên Nội" };
-    if (steps === "P_F,P_M") return { title: "Bà Nội", detail: "Bên Nội" };
-    if (steps === "P_M,P_F") return { title: "Ông Ngoại", detail: "Bên Ngoại" };
-    if (steps === "P_M,P_M") return { title: "Bà Ngoại", detail: "Bên Ngoại" };
-
-    // 7. Cháu nội / Cháu ngoại (con của con)
-    if (steps === "C,C") {
-      const midChild = map.get(path[0].id);
-      const sideText = midChild && midChild.gender === "M" ? "Cháu nội" : "Cháu ngoại";
-      return { title: sideText, detail: "Đời cháu trực hệ" };
-    }
-
-    // 8. Anh / Chị / Em ruột (P_F,C hoặc P_M,C)
-    if (steps === "P_F,C" || steps === "P_M,C") {
-      const older = isOlderThan(target, viewer);
-      if (older) {
+      // Một số điều chỉnh tự nhiên khi gọi bên nhà vợ/chồng
+      if (restPath.length === 1 && restPath[0].step.startsWith("P_")) {
+        const suffix = viewer.gender === "M" ? "vợ" : "chồng";
         return {
-          title: `${target.gender === "M" ? "Anh" : "Chị"} ${ord}`.trim(),
-          detail: "Anh/Chị ruột",
+          title: restPath[0].step === "P_F" ? `Cha ${suffix}` : `Mẹ ${suffix}`,
+          detail: "Bên nhà vợ/chồng",
         };
       }
-      return {
-        title: `Em ${ord}`.trim(),
-        detail: target.gender === "M" ? "Em trai ruột" : "Em gái ruột",
-      };
-    }
-
-    // 9. Anh rể / Chị dâu / Em dâu / Em rể
-    if (steps === "P_F,C,S" || steps === "P_M,C,S") {
-      const sibling = map.get(path[1].id);
-      const older = sibling ? isOlderThan(sibling, viewer) : false;
-      if (older) {
+      if (
+        restPath.length === 2 &&
+        restPath[0].step.startsWith("P_") &&
+        restPath[1].step === "C"
+      ) {
+        const suffix = viewer.gender === "M" ? "vợ" : "chồng";
+        const isOlder = isOlderThan(target, spouse);
         return {
-          title: target.gender === "M" ? "Anh rể" : "Chị dâu",
-          detail: "Vợ/chồng của anh chị ruột",
+          title: isOlder
+            ? `${target.gender === "M" ? "Anh" : "Chị"} ${suffix}`
+            : `Em ${suffix}`,
+          detail: `Gọi theo ${spouse.nickname || spouse.fullName}`,
         };
       }
+
       return {
-        title: target.gender === "M" ? "Em rể" : "Em dâu",
-        detail: "Vợ/chồng của em ruột",
+        title: spouseView.title,
+        detail: `Bên ${viewer.gender === "M" ? "vợ" : "chồng"} · ${spouseView.detail}`,
       };
     }
 
-    // 10. Cháu (con của anh/chị/em ruột: P_*,C,C)
-    if (steps === "P_F,C,C" || steps === "P_M,C,C") {
-      const sibling = map.get(path[1].id);
-      const sibName = sibling ? sibling.nickname || sibling.fullName : "";
-      return {
-        title: "Cháu",
-        detail: sibName ? `Con của ${sibName}` : "Cháu ruột",
-      };
-    }
-
-    // 11. Cô / Chú / Bác (bên Nội: P_F,P_*,C)
-    if (steps === "P_F,P_F,C" || steps === "P_F,P_M,C") {
-      const father = map.get(path[0].id);
-      const olderThanFather = father ? isOlderThan(target, father) : false;
-      if (target.gender === "M") {
-        const prefix = olderThanFather ? "Bác" : "Chú";
-        return {
-          title: `${prefix} ${ord}`.trim(),
-          detail: olderThanFather ? "Anh của Cha (bên Nội)" : "Em của Cha (bên Nội)",
-        };
-      }
-      return {
-        title: `Cô ${ord}`.trim(),
-        detail: olderThanFather ? "Chị của Cha (bên Nội)" : "Em gái của Cha (bên Nội)",
-      };
-    }
-
-    // 12. Vợ/chồng của Bác / Chú / Cô (bên Nội)
-    if (steps === "P_F,P_F,C,S" || steps === "P_F,P_M,C,S") {
-      const parentSibling = map.get(path[2].id);
-      const father = map.get(path[0].id);
-      if (parentSibling && parentSibling.gender === "M") {
-        const older = father ? isOlderThan(parentSibling, father) : false;
-        const pOrd = getOrdinalLabel(parentSibling.birthOrder);
-        return {
-          title: older ? `Bác gái ${pOrd}`.trim() : `Thím ${pOrd}`.trim(),
-          detail: "Bên Nội",
-        };
-      }
-      const pOrd = parentSibling ? getOrdinalLabel(parentSibling.birthOrder) : "";
-      return {
-        title: `Dượng ${pOrd}`.trim(),
-        detail: "Chồng của Cô (bên Nội)",
-      };
-    }
-
-    // 13. Cậu / Dì (bên Ngoại: P_M,P_*,C) -> Ví dụ "Cậu Ba"!
-    if (steps === "P_M,P_F,C" || steps === "P_M,P_M,C") {
-      const mother = map.get(path[0].id);
-      const olderThanMother = mother ? isOlderThan(target, mother) : false;
-      if (target.gender === "M") {
-        return {
-          title: `Cậu ${ord}`.trim(),
-          detail: olderThanMother ? "Anh của Mẹ (bên Ngoại)" : "Em của Mẹ (bên Ngoại)",
-        };
-      }
-      return {
-        title: `Dì ${ord}`.trim(),
-        detail: olderThanMother ? "Chị của Mẹ (bên Ngoại)" : "Em gái của Mẹ (bên Ngoại)",
-      };
-    }
-
-    // 14. Vợ/chồng của Cậu / Dì (bên Ngoại)
-    if (steps === "P_M,P_F,C,S" || steps === "P_M,P_M,C,S") {
-      const parentSibling = map.get(path[2].id);
-      const pOrd = parentSibling ? getOrdinalLabel(parentSibling.birthOrder) : "";
-      if (parentSibling && parentSibling.gender === "M") {
-        return {
-          title: `Mợ ${pOrd}`.trim(),
-          detail: "Vợ của Cậu (bên Ngoại)",
-        };
-      }
-      return {
-        title: `Dượng ${pOrd}`.trim(),
-        detail: "Chồng của Dì (bên Ngoại)",
-      };
-    }
-
-    // 15. Anh/Chị/Em họ (P_*,P_*,C,C)
-    if (
-      steps === "P_F,P_F,C,C" ||
-      steps === "P_F,P_M,C,C" ||
-      steps === "P_M,P_F,C,C" ||
-      steps === "P_M,P_M,C,C"
-    ) {
-      const side = path[0].step === "P_F" ? "bên Nội" : "bên Ngoại";
-      const older = isOlderThan(target, viewer);
-      if (older) {
-        return {
-          title: `${target.gender === "M" ? "Anh" : "Chị"} họ`,
-          detail: `Con Bác/Cô/Cậu/Dì (${side})`,
-        };
-      }
-      return {
-        title: "Em họ",
-        detail: `Con Bác/Cô/Cậu/Dì (${side})`,
-      };
-    }
-
-    // 16. Cháu gọi bằng Ông/Bà họ hoặc Chú/Bác/Cô/Cậu/Dì (đi xuống 2 đời từ anh chị em của cha mẹ)
-    if (steps.endsWith(",C,C,C")) {
-      return { title: "Cháu", detail: "Thế hệ cháu" };
-    }
-
-    // 17. Đi lên 3 đời (Cụ)
-    if (steps.startsWith("P_F,P_F,P_") || steps.startsWith("P_M,P_M,P_")) {
-      if (path.length === 3 && path.every((p) => p.step.startsWith("P_"))) {
-        return {
-          title: target.gender === "M" ? "Cụ Ông" : "Cụ Bà",
-          detail: "Thế hệ Ông Bà Cố",
-        };
-      }
-    }
-
-    // Fallback theo độ sâu thế hệ
-    const upCount = path.filter((p) => p.step.startsWith("P_")).length;
-    const downCount = path.filter((p) => p.step === "C").length;
-    const diff = upCount - downCount;
-
-    if (diff === 2) return { title: target.gender === "M" ? "Ông" : "Bà", detail: "Họ hàng đời Ông Bà" };
-    if (diff === 1) return { title: target.gender === "M" ? "Bác / Chú / Cậu" : "Cô / Dì", detail: "Bậc cha chú" };
-    if (diff === 0) return { title: "Anh / Chị / Em", detail: "Cùng thế hệ" };
-    if (diff <= -1) return { title: "Cháu", detail: "Thế hệ sau" };
-
-    return { title: "Họ hàng", detail: "Thành viên gia đình" };
+    return resolveBloodline(viewer, path, map);
   }
 
   return {

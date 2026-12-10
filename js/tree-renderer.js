@@ -3,7 +3,7 @@
  */
 window.TreeRenderer = (function () {
   const CARD_W = 152;
-  const CARD_H = 148;
+  const CARD_H = 174;
   const COUPLE_GAP = 22;
   const SIBLING_GAP = 36;
   const GEN_GAP = 84;
@@ -25,7 +25,7 @@ window.TreeRenderer = (function () {
 
     if (member.gender === "F") {
       return `
-        <svg viewBox="0 0 64 64" width="60" height="60" fill="none">
+        <svg viewBox="0 0 64 64" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" fill="none">
           <rect width="64" height="64" fill="#f6efe2"/>
           <circle cx="32" cy="24" r="13" fill="${hairColor}"/>
           <circle cx="32" cy="25" r="10.5" fill="#f3d2b3"/>
@@ -37,7 +37,7 @@ window.TreeRenderer = (function () {
     }
 
     return `
-      <svg viewBox="0 0 64 64" width="60" height="60" fill="none">
+      <svg viewBox="0 0 64 64" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" fill="none">
         <rect width="64" height="64" fill="#f6efe2"/>
         <circle cx="32" cy="25" r="10.5" fill="#f3d2b3"/>
         <path d="M21 24 C21 14, 43 14, 43 24 C39 19, 25 19, 21 24Z" fill="${hairColor}"/>
