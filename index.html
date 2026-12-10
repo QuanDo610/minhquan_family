@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gia Phả Gia Đình — MQHouse</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
+</head>
+<body>
+  <!-- Nền họa tiết Trống Đồng Đông Sơn & Chim Hạc chìm -->
+  <div class="dong-son-backdrop" aria-hidden="true">
+    <svg class="dong-son-drum" viewBox="0 0 800 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Các vòng tròn đồng tâm Trống đồng -->
+      <circle cx="400" cy="400" r="380" stroke="currentColor" stroke-width="2" stroke-dasharray="6 6" />
+      <circle cx="400" cy="400" r="355" stroke="currentColor" stroke-width="1.5" />
+      <circle cx="400" cy="400" r="300" stroke="currentColor" stroke-width="2" />
+      <circle cx="400" cy="400" r="240" stroke="currentColor" stroke-width="1.5" stroke-dasharray="10 5" />
+      <circle cx="400" cy="400" r="175" stroke="currentColor" stroke-width="2" />
+      <circle cx="400" cy="400" r="110" stroke="currentColor" stroke-width="1.5" />
+      <!-- Ngôi sao 12 cánh ở tâm Trống đồng -->
+      <g stroke="currentColor" stroke-width="1.8" fill="currentColor" fill-opacity="0.08">
+        <polygon points="400,290 412,355 455,305 432,368 495,345 445,388 510,400 445,412 495,455 432,432 455,495 412,445 400,510 388,445 345,495 368,432 305,455 355,412 290,400 355,388 305,345 368,368 345,305 388,355" />
+      </g>
+      <circle cx="400" cy="400" r="36" stroke="currentColor" stroke-width="2" />
+      <!-- Chim Lạc / Chim Hạc bay quanh vành trống -->
+      <g stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Chim Hạc hướng 12h -->
+        <path d="M365 135 C382 125, 396 128, 412 136 L438 130 M395 130 C390 112, 376 105, 362 110 C374 118, 382 124, 388 131 M394 134 C384 146, 372 152, 358 148" />
+        <!-- Chim Hạc hướng 3h -->
+        <g transform="rotate(90 400 400)">
+          <path d="M365 135 C382 125, 396 128, 412 136 L438 130 M395 130 C390 112, 376 105, 362 110 C374 118, 382 124, 388 131 M394 134 C384 146, 372 152, 358 148" />
+        </g>
+        <!-- Chim Hạc hướng 6h -->
+        <g transform="rotate(180 400 400)">
+          <path d="M365 135 C382 125, 396 128, 412 136 L438 130 M395 130 C390 112, 376 105, 362 110 C374 118, 382 124, 388 131 M394 134 C384 146, 372 152, 358 148" />
+        </g>
+        <!-- Chim Hạc hướng 9h -->
+        <g transform="rotate(270 400 400)">
+          <path d="M365 135 C382 125, 396 128, 412 136 L438 130 M395 130 C390 112, 376 105, 362 110 C374 118, 382 124, 388 131 M394 134 C384 146, 372 152, 358 148" />
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- ================= ỨNG DỤNG GIA PHẢ CHÍNH ================= -->
+  <div id="app-shell" class="app-shell">
+    <!-- Thanh điều hướng trên -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-seal" aria-hidden="true">宗</div>
+        <div>
+          <h1 id="app-title" class="serif-title topbar-title">Gia Phả Gia Đình</h1>
+          <div class="topbar-meta">
+            <span id="viewer-badge" class="viewer-badge">Đang xem với tư cách: —</span>
+            <span id="data-source-badge" class="data-source-badge">Dữ liệu mẫu</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="text" id="search-input" placeholder="Tìm tên hoặc năm sinh..." />
+        </div>
+
+        <div class="filter-tabs" role="group" aria-label="Lọc nhánh">
+          <button type="button" class="filter-btn active" data-filter="all">Tất cả</button>
+          <button type="button" class="filter-btn" data-filter="paternal">Bên Nội</button>
+          <button type="button" class="filter-btn" data-filter="maternal">Bên Ngoại</button>
+        </div>
+
+        <button type="button" id="btn-focus-me" class="btn-outline" title="Về vị trí & tiểu sử của bạn">
+          Vị trí của Tôi
+        </button>
+
+        <div class="export-group">
+          <button type="button" id="btn-export-png" class="btn-outline" title="Tải ảnh PNG">Xuất PNG</button>
+          <button type="button" id="btn-export-pdf" class="btn-outline" title="In / Lưu PDF">In PDF</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Khu vực vẽ Org Chart (Pan & Zoom) -->
+    <main id="canvas-viewport" class="canvas-viewport">
+      <div id="tree-stage" class="tree-stage">
+        <svg id="tree-lines" class="tree-lines"></svg>
+        <div id="tree-nodes" class="tree-nodes"></div>
+      </div>
+
+      <!-- Điều khiển Zoom góc dưới trái -->
+      <div class="zoom-controls">
+        <button type="button" id="btn-zoom-in" title="Phóng to">+</button>
+        <button type="button" id="btn-zoom-reset" title="Mặc định">100%</button>
+        <button type="button" id="btn-zoom-out" title="Thu nhỏ">−</button>
+      </div>
+    </main>
+
+    <!-- Ngăn trượt Chi tiết Tiểu sử (Entry Point khi đăng nhập & khi bấm vào thẻ) -->
+    <aside id="bio-drawer" class="bio-drawer hidden" aria-hidden="true">
+      <div class="bio-drawer-header">
+        <span id="bio-kinship-pill" class="kinship-pill">Chính bạn</span>
+        <button type="button" id="btn-close-drawer" class="btn-close" aria-label="Đóng">✕</button>
+      </div>
+      <div id="bio-drawer-content" class="bio-drawer-content"></div>
+    </aside>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/data-sample.js"></script>
+  <script src="js/sheets-loader.js"></script>
+  <script src="js/kinship.js"></script>
+  <script src="js/tree-renderer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
