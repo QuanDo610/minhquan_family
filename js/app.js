@@ -6,7 +6,7 @@
   let allMembers = [];
   let dataSource = "sample";
   let currentViewer = null;
-  let currentFilter = "all";
+  let currentFilter = "paternal";
   let currentSearch = "";
 
   const bioDrawer = document.getElementById("bio-drawer");
@@ -76,9 +76,8 @@
     const member = allMembers.find((m) => m.id === memberId);
     if (!member || !currentViewer) return;
 
-    const kinship = window.KinshipResolver.resolve(currentViewer.id, member.id, allMembers);
     const pill = document.getElementById("bio-kinship-pill");
-    pill.textContent = kinship.detail ? `${kinship.title} · ${kinship.detail}` : kinship.title;
+    pill.textContent = "Hồ sơ thành viên";
 
     const avatarHtml = member.avatarUrl
       ? `<img src="${member.avatarUrl}" alt="${member.fullName}" />`
@@ -97,6 +96,10 @@
       const sp = allMembers.find((x) => x.id === spId);
       if (sp) relatedList.push({ label: sp.gender === "M" ? "Chồng" : "Vợ", person: sp });
     });
+    (member.formerSpouseIds || []).forEach((spId) => {
+      const sp = allMembers.find((x) => x.id === spId);
+      if (sp) relatedList.push({ label: sp.gender === "M" ? "Chồng trước" : "Vợ trước", person: sp });
+    });
     allMembers
       .filter((x) => x.fatherId === member.id || x.motherId === member.id)
       .forEach((kid) => {
@@ -106,29 +109,22 @@
     const relationsHtml =
       relatedList.length > 0
         ? relatedList
-            .map((rel) => {
-              const relKinship = window.KinshipResolver.resolve(
-                currentViewer.id,
-                rel.person.id,
-                allMembers
-              );
-              return `
+            .map(
+              (rel) => `
                 <div class="relation-item" data-member-id="${rel.person.id}">
-                  <div>
-                    <strong>${rel.person.fullName}</strong>
-                    <div style="font-size:0.74rem;color:var(--ink-muted)">${rel.label} của ${member.nickname || member.fullName}</div>
-                  </div>
-                  <span class="relation-tag">${relKinship.title}</span>
+                  <strong>${rel.person.fullName}</strong>
+                  <span class="relation-tag">${rel.label}</span>
                 </div>
-              `;
-            })
+              `
+            )
             .join("")
-        : `<p style="font-size:0.84rem;color:var(--ink-muted)">Chưa có thông tin liên kết trực tiếp.</p>`;
+        : `<p style="font-size:0.84rem;color:var(--ink-muted)">Chưa có thông tin liên kết trực hệ.</p>`;
 
     const contentEl = document.getElementById("bio-drawer-content");
     contentEl.innerHTML = `
       <div class="bio-profile-top">
-        <div class="bio-avatar">${avatarHtml}</div>
+        <div class="bio-avatar ${member.avatarUrl ? "has-photo" : ""}" id="bio-avatar-trigger" title="${member.avatarUrl ? "Bấm để xem ảnh gốc" : ""}">${avatarHtml}</div>
+        ${member.avatarUrl ? `<div class="bio-photo-hint">Bấm vào ảnh để xem ảnh gốc</div>` : ""}
         <div>
           <h2 class="serif-title bio-name">${member.fullName}</h2>
           <div class="bio-submeta">${window.TreeRenderer.formatYears(member)}</div>
@@ -163,9 +159,18 @@
       <div class="bio-section-title">Tiểu sử &amp; Kỷ niệm</div>
       <div class="bio-text">${member.biography || "Chưa có ghi chép tiểu sử."}</div>
 
-      <div class="bio-section-title">Gia đình trực hệ (Vai vế so với ${currentViewer.nickname || currentViewer.fullName})</div>
+      <div class="bio-section-title">Gia đình trực hệ</div>
       <div class="bio-relations">${relationsHtml}</div>
     `;
+
+    if (member.avatarUrl) {
+      const avatarTrigger = document.getElementById("bio-avatar-trigger");
+      if (avatarTrigger) {
+        avatarTrigger.addEventListener("click", () => {
+          openLightbox(member.avatarUrl, member.fullName);
+        });
+      }
+    }
 
     contentEl.querySelectorAll(".relation-item").forEach((el) => {
       el.addEventListener("click", () => {
@@ -182,6 +187,25 @@
   function closeBioDrawer() {
     bioDrawer.classList.add("hidden");
     bioDrawer.setAttribute("aria-hidden", "true");
+  }
+
+  function openLightbox(src, caption) {
+    const lb = document.getElementById("image-lightbox");
+    const img = document.getElementById("lightbox-img");
+    const cap = document.getElementById("lightbox-caption");
+    if (!lb || !img) return;
+    img.src = src;
+    img.alt = caption || "";
+    if (cap) cap.textContent = caption || "";
+    lb.classList.remove("hidden");
+    lb.setAttribute("aria-hidden", "false");
+  }
+
+  function closeLightbox() {
+    const lb = document.getElementById("image-lightbox");
+    if (!lb) return;
+    lb.classList.add("hidden");
+    lb.setAttribute("aria-hidden", "true");
   }
 
   async function exportPng() {
@@ -235,6 +259,63 @@
 
     document.getElementById("btn-export-png").addEventListener("click", exportPng);
     document.getElementById("btn-export-pdf").addEventListener("click", () => window.print());
+
+    // Lightbox events
+    const lb = document.getElementById("image-lightbox");
+    const lbClose = document.getElementById("btn-close-lightbox");
+    if (lbClose) lbClose.addEventListener("click", closeLightbox);
+    if (lb) {
+      lb.addEventListener("click", (e) => {
+        if (e.target === lb) closeLightbox();
+      });
+    }
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeLightbox();
+        closeBioDrawer();
+      }
+    });
+
+    // Bấm/chạm ra ngoài vùng trống trên canvas (không phải kéo pan) thì tự đóng Drawer
+    const viewport = document.getElementById("canvas-viewport");
+    if (viewport) {
+      let downX = 0;
+      let downY = 0;
+
+      viewport.addEventListener("mousedown", (e) => {
+        downX = e.clientX;
+        downY = e.clientY;
+      });
+      viewport.addEventListener("mouseup", (e) => {
+        if (e.target.closest(".member-card") || e.target.closest(".zoom-controls")) return;
+        const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (dist < 6 && !bioDrawer.classList.contains("hidden")) {
+          closeBioDrawer();
+        }
+      });
+
+      viewport.addEventListener(
+        "touchstart",
+        (e) => {
+          if (e.touches.length === 1) {
+            downX = e.touches[0].clientX;
+            downY = e.touches[0].clientY;
+          }
+        },
+        { passive: true }
+      );
+      viewport.addEventListener("touchend", (e) => {
+        if (e.changedTouches.length !== 1) return;
+        if (e.target.closest(".member-card") || e.target.closest(".zoom-controls")) return;
+        const dist = Math.hypot(
+          e.changedTouches[0].clientX - downX,
+          e.changedTouches[0].clientY - downY
+        );
+        if (dist < 8 && !bioDrawer.classList.contains("hidden")) {
+          closeBioDrawer();
+        }
+      });
+    }
   }
 
   document.addEventListener("DOMContentLoaded", init);

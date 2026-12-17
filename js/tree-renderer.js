@@ -3,12 +3,12 @@
  */
 window.TreeRenderer = (function () {
   const CARD_W = 152;
-  const CARD_H = 174;
+  const CARD_H = 154;
   const COUPLE_GAP = 22;
   const SIBLING_GAP = 36;
   const GEN_GAP = 84;
   const PADDING_X = 90;
-  const PADDING_Y = 70;
+  const PADDING_Y = 128;
 
   let scale = 0.92;
   let panX = 40;
@@ -90,7 +90,8 @@ window.TreeRenderer = (function () {
     members.forEach((m) => {
       if (!m.fatherId && !m.motherId) {
         // Kiểm tra xem người này có phải là dâu/rể của một người có cha mẹ không
-        const hasParentedSpouse = (m.spouseIds || []).some((spId) => {
+        const allSpouses = [...(m.spouseIds || []), ...(m.formerSpouseIds || [])];
+        const hasParentedSpouse = allSpouses.some((spId) => {
           const sp = map.get(spId);
           return sp && (sp.fatherId || sp.motherId);
         });
@@ -138,18 +139,39 @@ window.TreeRenderer = (function () {
     const renderedUnitKeys = new Set();
 
     function buildUnitNode(person, forcedSpouse, fromRootSide) {
-      const spId = forcedSpouse ? forcedSpouse.id : (person.spouseIds && person.spouseIds[0]) || "";
-      const spouse = spId ? map.get(spId) : null;
-      const unitKey = [person.id, spouse ? spouse.id : ""].sort().join("|");
+      const currentSpId = forcedSpouse ? forcedSpouse.id : (person.spouseIds && person.spouseIds[0]) || "";
+      const currentSpouse = currentSpId ? map.get(currentSpId) : null;
+      const formerSpId = !forcedSpouse && person.formerSpouseIds && person.formerSpouseIds[0] ? person.formerSpouseIds[0] : "";
+      const formerSpouse = formerSpId ? map.get(formerSpId) : null;
 
-      // Nếu là chế độ 'all' và unit này thuộc cả 2 bên (VD: Cha & Mẹ), chỉ gắn con vào 1 lần ở nhánh Nội
+      // Key đại diện cho toàn bộ cụm gia đình của person
+      const unitKey = [person.id, currentSpouse ? currentSpouse.id : ""].sort().join("|");
       const alreadyRendered = renderedUnitKeys.has(unitKey);
       renderedUnitKeys.add(unitKey);
 
-      const kids = alreadyRendered ? [] : childrenByCoupleKey.get(unitKey) || [];
+      // Gom con với vợ/chồng hiện tại lẫn vợ/chồng trước (nếu có)
+      let kids = [];
+      if (!alreadyRendered) {
+        const currentKey = [person.id, currentSpouse ? currentSpouse.id : ""].sort().join("|");
+        kids = [...(childrenByCoupleKey.get(currentKey) || [])];
+        if (formerSpouse) {
+          const formerKey = [person.id, formerSpouse.id].sort().join("|");
+          kids = kids.concat(childrenByCoupleKey.get(formerKey) || []);
+        }
+        // Trường hợp người mẹ/cha đơn thân không nối với spouse
+        if (currentSpouse || formerSpouse) {
+          const soloKey = [person.id, ""].sort().join("|");
+          kids = kids.concat(childrenByCoupleKey.get(soloKey) || []);
+        }
+      }
+
       const childUnits = kids.map((kid) => buildUnitNode(kid, null, fromRootSide));
 
-      const unitWidth = spouse ? CARD_W * 2 + COUPLE_GAP : CARD_W;
+      let cardCount = 1;
+      if (currentSpouse) cardCount++;
+      if (formerSpouse) cardCount++;
+      const unitWidth = CARD_W * cardCount + COUPLE_GAP * (cardCount - 1);
+
       const childrenTotalWidth =
         childUnits.length > 0
           ? childUnits.reduce((acc, c) => acc + c.subtreeWidth, 0) +
@@ -159,7 +181,8 @@ window.TreeRenderer = (function () {
       return {
         unitKey,
         primary: person,
-        secondary: spouse,
+        secondary: currentSpouse,
+        formerSpouse,
         side: fromRootSide,
         isDuplicateBridge: alreadyRendered,
         unitWidth,
@@ -180,8 +203,56 @@ window.TreeRenderer = (function () {
       const y = PADDING_Y + genIndex * (CARD_H + GEN_GAP);
       const centerX = startX + node.subtreeWidth / 2;
 
+      let parentAnchorX = centerX;
+      let parentAnchorY = y + CARD_H;
+
       if (!node.isDuplicateBridge) {
-        if (node.secondary) {
+        if (node.formerSpouse && node.secondary) {
+          // Trường hợp có cả vợ/chồng cũ (trái, nét đứt) và vợ/chồng hiện tại (phải, nét liền):
+          // [formerSpouse] --- [primary] === [secondary]
+          const startLeft = centerX - node.unitWidth / 2;
+          const formerX = startLeft;
+          const primaryX = startLeft + CARD_W + COUPLE_GAP;
+          const currentX = primaryX + CARD_W + COUPLE_GAP;
+
+          positions.set(node.formerSpouse.id, { member: node.formerSpouse, x: formerX, y, gen: genIndex });
+          positions.set(node.primary.id, { member: node.primary, x: primaryX, y, gen: genIndex });
+          positions.set(node.secondary.id, { member: node.secondary, x: currentX, y, gen: genIndex });
+
+          coupleLinks.push({
+            x1: formerX + CARD_W,
+            y1: y + CARD_H / 2,
+            x2: primaryX,
+            y2: y + CARD_H / 2,
+            isFormer: true,
+          });
+          coupleLinks.push({
+            x1: primaryX + CARD_W,
+            y1: y + CARD_H / 2,
+            x2: currentX,
+            y2: y + CARD_H / 2,
+            isFormer: false,
+          });
+
+          // Nhánh con đi xuống từ khoảng giữa cặp có con (giữa formerSpouse & primary)
+          parentAnchorX = primaryX - COUPLE_GAP / 2;
+          parentAnchorY = y + CARD_H / 2;
+        } else if (node.formerSpouse && !node.secondary) {
+          // Chỉ có hôn nhân trước (đã chia tay): nét đứt tinh tế
+          const leftX = centerX - (CARD_W * 2 + COUPLE_GAP) / 2;
+          const rightX = leftX + CARD_W + COUPLE_GAP;
+          positions.set(node.primary.id, { member: node.primary, x: leftX, y, gen: genIndex });
+          positions.set(node.formerSpouse.id, { member: node.formerSpouse, x: rightX, y, gen: genIndex });
+          coupleLinks.push({
+            x1: leftX + CARD_W,
+            y1: y + CARD_H / 2,
+            x2: rightX,
+            y2: y + CARD_H / 2,
+            isFormer: true,
+          });
+          parentAnchorX = centerX;
+          parentAnchorY = y + CARD_H / 2;
+        } else if (node.secondary) {
           const leftX = centerX - (CARD_W * 2 + COUPLE_GAP) / 2;
           const rightX = leftX + CARD_W + COUPLE_GAP;
           positions.set(node.primary.id, { member: node.primary, x: leftX, y, gen: genIndex });
@@ -191,16 +262,19 @@ window.TreeRenderer = (function () {
             y1: y + CARD_H / 2,
             x2: rightX,
             y2: y + CARD_H / 2,
+            isFormer: false,
           });
+          parentAnchorX = centerX;
+          parentAnchorY = y + CARD_H / 2;
         } else {
           const x = centerX - CARD_W / 2;
           positions.set(node.primary.id, { member: node.primary, x, y, gen: genIndex });
+          parentAnchorX = centerX;
+          parentAnchorY = y + CARD_H;
         }
       }
 
       if (node.children.length > 0) {
-        const parentAnchorX = centerX;
-        const parentAnchorY = node.secondary ? y + CARD_H / 2 : y + CARD_H;
 
         const totalKidsW =
           node.children.reduce((acc, c) => acc + c.subtreeWidth, 0) +
@@ -239,7 +313,7 @@ window.TreeRenderer = (function () {
       banners.push({
         text: rootNode.side === "paternal" ? "Nhánh Bên Nội" : "Nhánh Bên Ngoại",
         x: rootCurX + rootNode.subtreeWidth / 2,
-        y: 22,
+        y: 84,
       });
       assignCoords(rootNode, rootCurX, 0);
       rootCurX += rootNode.subtreeWidth + (idx < forest.length - 1 ? 110 : 0);
@@ -273,8 +347,12 @@ window.TreeRenderer = (function () {
     let svgHtml = "";
     layout.coupleLinks.forEach((l) => {
       const midX = (l.x1 + l.x2) / 2;
-      svgHtml += `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="#b8860b" stroke-width="2" />`;
-      svgHtml += `<circle cx="${midX}" cy="${l.y1}" r="3.5" fill="#8e281c" />`;
+      if (l.isFormer) {
+        svgHtml += `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="#b8a894" stroke-width="1.6" stroke-dasharray="4 4" />`;
+      } else {
+        svgHtml += `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="#b8860b" stroke-width="2" />`;
+        svgHtml += `<circle cx="${midX}" cy="${l.y1}" r="3.5" fill="#8e281c" />`;
+      }
     });
 
     layout.parentChildLinks.forEach((l) => {
@@ -283,8 +361,17 @@ window.TreeRenderer = (function () {
     });
     linesEl.innerHTML = svgHtml;
 
-    // 2. Vẽ các thẻ thành viên + nhãn nhánh
+    // 2. Vẽ Bức Hoành Phi + nhãn nhánh + các thẻ thành viên
     nodesEl.innerHTML = "";
+
+    const cfg = window.APP_CONFIG || {};
+    const hoanhPhi = document.createElement("div");
+    hoanhPhi.className = "hoanh-phi-plaque";
+    hoanhPhi.innerHTML = `
+      <div class="hoanh-phi-title">${cfg.familyTitle || "Gia Phả Nhà Minh Quân"}</div>
+      <div class="hoanh-phi-sub">${cfg.familySubtitle || "Cội Nguồn & Huyết Thống"}</div>
+    `;
+    nodesEl.appendChild(hoanhPhi);
 
     layout.banners.forEach((b) => {
       const banner = document.createElement("div");
@@ -325,7 +412,6 @@ window.TreeRenderer = (function () {
         <div class="card-avatar">${avatarHtml}</div>
         <div class="card-name">${m.fullName}</div>
         <div class="card-years">${formatYears(m)}</div>
-        <div class="card-kinship">${kinship.title}</div>
       `;
 
       card.addEventListener("click", (e) => {
@@ -373,8 +459,8 @@ window.TreeRenderer = (function () {
 
     if (isMobile) {
       panX = vw * 0.5 - cardCenterX * scale;
-      // Nếu bottom sheet đang mở (chiếm ~46vh phía dưới), căn thẻ vào nửa trên màn hình
-      panY = (drawerOpen ? vh * 0.27 : vh * 0.44) - cardCenterY * scale;
+      // Nếu bottom sheet đang mở (chiếm ~78vh phía dưới), căn thẻ vào khoảng trống phía trên
+      panY = (drawerOpen ? vh * 0.12 : vh * 0.44) - cardCenterY * scale;
     } else {
       const visibleWidth = drawerOpen ? Math.max(320, vw - 410) : vw;
       panX = visibleWidth * 0.5 - cardCenterX * scale;

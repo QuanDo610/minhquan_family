@@ -11,8 +11,35 @@
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 </head>
 <body>
-  <!-- Nền họa tiết Trống Đồng Đông Sơn & Chim Hạc chìm -->
+  <!-- Nền họa tiết Trống Đồng Đông Sơn & Chim Hồng Hạc -->
   <div class="dong-son-backdrop" aria-hidden="true">
+    <!-- Chim Hồng Hạc bay đối xứng góc trên trái -->
+    <svg class="crane-ornament crane-top-left" viewBox="0 0 320 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Mây lành Á Đông -->
+      <path d="M24 165 C42 155, 62 160, 74 168 C88 158, 110 162, 122 172" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <path d="M40 182 C58 175, 78 178, 92 186" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      <!-- Chim Hồng Hạc sải cánh -->
+      <path d="M258 76 L296 70 L256 84 C244 88, 228 96, 214 108 C196 122, 168 128, 142 122 C122 118, 94 128, 56 146 C86 138, 114 132, 138 134 C112 146, 86 160, 62 174 C98 156, 134 142, 164 138 C186 134, 206 124, 222 110 C236 98, 248 86, 258 76 Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <!-- Cánh trên vươn cao với nét lông vũ -->
+      <path d="M188 118 C176 88, 152 54, 112 32 C128 52, 142 74, 148 94 C132 76, 112 58, 86 44 C106 66, 122 86, 132 104 C114 88, 92 74, 68 66 C90 86, 114 104, 140 118" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Cánh dưới -->
+      <path d="M174 134 C168 158, 154 180, 132 198 C144 176, 150 156, 152 138" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Đầu, mào hạc & mắt -->
+      <path d="M242 78 C246 66, 254 62, 260 66" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="254" cy="75" r="2" fill="currentColor"/>
+    </svg>
+
+    <!-- Chim Hồng Hạc bay đối xứng góc dưới phải -->
+    <svg class="crane-ornament crane-bottom-right" viewBox="0 0 320 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M24 165 C42 155, 62 160, 74 168 C88 158, 110 162, 122 172" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <path d="M40 182 C58 175, 78 178, 92 186" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M258 76 L296 70 L256 84 C244 88, 228 96, 214 108 C196 122, 168 128, 142 122 C122 118, 94 128, 56 146 C86 138, 114 132, 138 134 C112 146, 86 160, 62 174 C98 156, 134 142, 164 138 C186 134, 206 124, 222 110 C236 98, 248 86, 258 76 Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M188 118 C176 88, 152 54, 112 32 C128 52, 142 74, 148 94 C132 76, 112 58, 86 44 C106 66, 122 86, 132 104 C114 88, 92 74, 68 66 C90 86, 114 104, 140 118" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M174 134 C168 158, 154 180, 132 198 C144 176, 150 156, 152 138" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M242 78 C246 66, 254 62, 260 66" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="254" cy="75" r="2" fill="currentColor"/>
+    </svg>
+
     <svg class="dong-son-drum" viewBox="0 0 800 800" fill="none" xmlns="http://www.w3.org/2000/svg">
       <!-- Các vòng tròn đồng tâm Trống đồng -->
       <circle cx="400" cy="400" r="380" stroke="currentColor" stroke-width="2" stroke-dasharray="6 6" />
@@ -26,21 +53,17 @@
         <polygon points="400,290 412,355 455,305 432,368 495,345 445,388 510,400 445,412 495,455 432,432 455,495 412,445 400,510 388,445 345,495 368,432 305,455 355,412 290,400 355,388 305,345 368,368 345,305 388,355" />
       </g>
       <circle cx="400" cy="400" r="36" stroke="currentColor" stroke-width="2" />
-      <!-- Chim Lạc / Chim Hạc bay quanh vành trống -->
-      <g stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-        <!-- Chim Hạc hướng 12h -->
-        <path d="M365 135 C382 125, 396 128, 412 136 L438 130 M395 130 C390 112, 376 105, 362 110 C374 118, 382 124, 388 131 M394 134 C384 146, 372 152, 358 148" />
-        <!-- Chim Hạc hướng 3h -->
+      <!-- 4 Chim Lạc Đông Sơn rõ nét bay quanh vành trống -->
+      <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="currentColor" fill-opacity="0.12">
+        <path d="M436 142 L462 138 L434 148 C422 152, 402 154, 386 148 L354 158 L378 144 C366 136, 356 126, 344 120 C362 122, 378 128, 392 138 C406 134, 422 136, 436 142 Z" />
         <g transform="rotate(90 400 400)">
-          <path d="M365 135 C382 125, 396 128, 412 136 L438 130 M395 130 C390 112, 376 105, 362 110 C374 118, 382 124, 388 131 M394 134 C384 146, 372 152, 358 148" />
+          <path d="M436 142 L462 138 L434 148 C422 152, 402 154, 386 148 L354 158 L378 144 C366 136, 356 126, 344 120 C362 122, 378 128, 392 138 C406 134, 422 136, 436 142 Z" />
         </g>
-        <!-- Chim Hạc hướng 6h -->
         <g transform="rotate(180 400 400)">
-          <path d="M365 135 C382 125, 396 128, 412 136 L438 130 M395 130 C390 112, 376 105, 362 110 C374 118, 382 124, 388 131 M394 134 C384 146, 372 152, 358 148" />
+          <path d="M436 142 L462 138 L434 148 C422 152, 402 154, 386 148 L354 158 L378 144 C366 136, 356 126, 344 120 C362 122, 378 128, 392 138 C406 134, 422 136, 436 142 Z" />
         </g>
-        <!-- Chim Hạc hướng 9h -->
         <g transform="rotate(270 400 400)">
-          <path d="M365 135 C382 125, 396 128, 412 136 L438 130 M395 130 C390 112, 376 105, 362 110 C374 118, 382 124, 388 131 M394 134 C384 146, 372 152, 358 148" />
+          <path d="M436 142 L462 138 L434 148 C422 152, 402 154, 386 148 L354 158 L378 144 C366 136, 356 126, 344 120 C362 122, 378 128, 392 138 C406 134, 422 136, 436 142 Z" />
         </g>
       </g>
     </svg>
@@ -68,8 +91,8 @@
         </div>
 
         <div class="filter-tabs" role="group" aria-label="Lọc nhánh">
-          <button type="button" class="filter-btn active" data-filter="all">Tất cả</button>
-          <button type="button" class="filter-btn" data-filter="paternal">Bên Nội</button>
+          <button type="button" class="filter-btn active" data-filter="paternal">Bên Nội</button>
+          <button type="button" class="filter-btn" data-filter="all">Cả hai bên</button>
           <button type="button" class="filter-btn" data-filter="maternal">Bên Ngoại</button>
         </div>
 
@@ -102,11 +125,20 @@
     <!-- Ngăn trượt Chi tiết Tiểu sử (Entry Point khi đăng nhập & khi bấm vào thẻ) -->
     <aside id="bio-drawer" class="bio-drawer hidden" aria-hidden="true">
       <div class="bio-drawer-header">
-        <span id="bio-kinship-pill" class="kinship-pill">Chính bạn</span>
+        <span id="bio-kinship-pill" class="kinship-pill">Hồ sơ thành viên</span>
         <button type="button" id="btn-close-drawer" class="btn-close" aria-label="Đóng">✕</button>
       </div>
       <div id="bio-drawer-content" class="bio-drawer-content"></div>
     </aside>
+  </div>
+
+  <!-- Lightbox xem ảnh gốc kích thước lớn -->
+  <div id="image-lightbox" class="image-lightbox hidden" aria-hidden="true">
+    <button type="button" id="btn-close-lightbox" class="lightbox-close" aria-label="Đóng ảnh">✕</button>
+    <div class="lightbox-inner">
+      <img id="lightbox-img" src="" alt="" />
+      <div id="lightbox-caption" class="lightbox-caption"></div>
+    </div>
   </div>
 
   <script src="js/config.js"></script>

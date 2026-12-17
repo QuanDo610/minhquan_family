@@ -94,7 +94,7 @@ window.KinshipResolver = (function () {
         neighbors.push({ id: kid.id, step: "C", fromId: id });
       });
 
-      (node.spouseIds || []).forEach((spId) => {
+      [...(node.spouseIds || []), ...(node.formerSpouseIds || [])].forEach((spId) => {
         if (map.has(spId)) {
           neighbors.push({ id: spId, step: "S", fromId: id });
         }
