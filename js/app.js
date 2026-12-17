@@ -53,8 +53,7 @@
     renderTree();
 
     setTimeout(() => {
-      openBioDrawer(member.id);
-      window.TreeRenderer.focusOnMember(member.id, true);
+      window.TreeRenderer.focusOnHeader();
     }, 80);
   }
 
@@ -247,7 +246,7 @@
         currentFilter = btn.getAttribute("data-filter");
         renderTree();
         if (currentViewer) {
-          setTimeout(() => window.TreeRenderer.focusOnMember(currentViewer.id, false), 40);
+          setTimeout(() => window.TreeRenderer.focusOnHeader(), 40);
         }
       });
     });

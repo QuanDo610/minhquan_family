@@ -470,6 +470,29 @@ window.TreeRenderer = (function () {
     applyTransform(true);
   }
 
+  function focusOnHeader() {
+    const viewport = document.getElementById("canvas-viewport");
+    const stageEl = document.getElementById("tree-stage");
+    if (!viewport || !stageEl) return;
+
+    const vw = viewport.clientWidth;
+    const stageW = parseFloat(stageEl.style.width) || 1200;
+
+    if (vw <= 480) {
+      scale = 0.62;
+    } else if (vw <= 768) {
+      scale = 0.72;
+    } else if (vw <= 1100) {
+      scale = 0.78;
+    } else {
+      scale = 0.85;
+    }
+
+    panX = vw * 0.5 - (stageW * 0.5) * scale;
+    panY = 16;
+    applyTransform(true);
+  }
+
   function initPanZoom() {
     const viewport = document.getElementById("canvas-viewport");
     if (!viewport) return;
@@ -593,6 +616,7 @@ window.TreeRenderer = (function () {
   return {
     render,
     focusOnMember,
+    focusOnHeader,
     initPanZoom,
     getDefaultAvatarSvg,
     formatYears,
