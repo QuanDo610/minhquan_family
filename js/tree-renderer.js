@@ -2,8 +2,8 @@
  * Bộ vẽ Sơ đồ Org Chart 2 bên Nội - Ngoại với Pan & Zoom và đường nối SVG
  */
 window.TreeRenderer = (function () {
-  const CARD_W = 152;
-  const CARD_H = 154;
+  const CARD_W = 176;
+  const CARD_H = 184;
   const COUPLE_GAP = 22;
   const SIBLING_GAP = 36;
   const GEN_GAP = 84;
@@ -279,7 +279,7 @@ window.TreeRenderer = (function () {
         const totalKidsW =
           node.children.reduce((acc, c) => acc + c.subtreeWidth, 0) +
           SIBLING_GAP * (node.children.length - 1);
-        let curX = centerX - totalKidsW / 2;
+        let curX = parentAnchorX - totalKidsW / 2;
 
         node.children.forEach((child) => {
           const childCenterX = curX + child.subtreeWidth / 2;
@@ -408,9 +408,10 @@ window.TreeRenderer = (function () {
         ? `<img src="${m.avatarUrl}" alt="${m.fullName}" loading="lazy" />`
         : getDefaultAvatarSvg(m);
 
+      const nameSizeStyle = m.fullName.length >= 22 ? ' style="font-size:0.78rem;"' : "";
       card.innerHTML = `
         <div class="card-avatar">${avatarHtml}</div>
-        <div class="card-name">${m.fullName}</div>
+        <div class="card-name"${nameSizeStyle} title="${m.fullName}">${m.fullName}</div>
         <div class="card-years">${formatYears(m)}</div>
       `;
 
@@ -605,11 +606,7 @@ window.TreeRenderer = (function () {
     });
 
     document.getElementById("btn-zoom-reset").addEventListener("click", () => {
-      const vw = viewport.clientWidth;
-      scale = vw <= 768 ? 0.72 : 0.9;
-      panX = 30;
-      panY = 24;
-      applyTransform(true);
+      focusOnHeader();
     });
   }
 
